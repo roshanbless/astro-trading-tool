@@ -26,7 +26,8 @@ pip3 install -r requirements.txt
 
 ## 2. Global Controls, Live Feed & Exports (Top Bar)
 
-1. **Asset / Index**: Switch between built-in offline reference series for **Nifty 50**, **Bank Nifty**, **S&P 500**, **Gold (XAU/USD)**, **Crude Oil (WTI)**, and **Bitcoin (BTC/USD)**.
+1. **Asset / Index**: Switch between built-in presets for **Nifty 50**, **Sensex**, **Bank Nifty**, **Reliance**, **S&P 500**, **Gold (XAU/USD)**, **Crude Oil (WTI)**, and **Bitcoin (BTC/USD)**.
+2. **Nifty 500 Stock (502 Stocks)**: Search any of the 502 Nifty 500 constituents in the top bar or browse by sector in the **Nifty 500 Stock Directory** inside Tab 1. Clicking **Load** automatically sets `<TICKER>.NS`, selects the NSE session, and anchors Gann Square-of-9 & Bayer prices to that stock's LTP (and fetches 2-year Yahoo OHLC automatically when `server.py` is running).
 2. **Reference Date**: Choose today's date or any past market turning date to inspect exact planetary geometry.
 3. **Zodiac**:
    - **Tropical (Western)**: Standard 0° Aries vernal equinox system (used in George Bayer & Western financial astrology).

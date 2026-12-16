@@ -30,7 +30,9 @@
     lastNNResult: null,
     lastGannPlan: null,
     backendHealth: null,
-    livePresetsCache: null
+    livePresetsCache: null,
+    nifty500Stocks: [],
+    selectedStock: null
   };
 
   function getRefDate() {
@@ -106,7 +108,15 @@
   }
 
   function loadDataset() {
-    if (state.assetId !== 'CUSTOM' && state.assetId !== 'LIVE') {
+    if (state.assetId === 'STOCK' && state.selectedStock) {
+      const s = state.selectedStock;
+      state.dataset = M.generatePresetSeries(
+        { id: s.ticker, name: `${s.ticker} (Nifty 500)`, currency: '₹', basePrice: s.ltp || 1000, vol: 0.015, drift: 0.0003, exchange: 'NSE' },
+        getRefDate(),
+        420
+      );
+      state.dataset.sourceLabel = `LTP Anchor ₹${s.ltp} · Click Fetch Live locally for 2y OHLC`;
+    } else if (state.assetId !== 'CUSTOM' && state.assetId !== 'LIVE') {
       const cached = state.livePresetsCache?.datasets?.[state.assetId];
       if (cached && Array.isArray(cached.rows) && cached.rows.length > 0) {
         const baseAsset = M.ASSETS[state.assetId] || M.ASSETS.NIFTY;
@@ -246,6 +256,46 @@
 
     document.getElementById('wheelZodiacBadge').textContent =
       state.zodiacMode === 'sidereal' ? `Sidereal (Ayanamsa ${snap.ayanamsa.toFixed(2)}°)` : 'Tropical';
+  }
+
+  function renderNifty500Table() {
+    const tbody = document.getElementById('nifty500Body');
+    if (!tbody) return;
+    const sector = document.getElementById('nifty500SectorFilter')?.value || 'ALL';
+    const q = (document.getElementById('nifty500TableFilter')?.value || '').trim().toUpperCase();
+
+    const filtered = state.nifty500Stocks.filter((s) => {
+      if (sector !== 'ALL' && s.sector !== sector) return false;
+      if (q && !s.ticker.includes(q) && !s.sector.toUpperCase().includes(q)) return false;
+      return true;
+    });
+
+    tbody.innerHTML = filtered.slice(0, 150).map((s) => `
+      <tr>
+        <td data-label="Ticker"><strong>${escapeHtml(s.ticker)}</strong></td>
+        <td data-label="Yahoo Symbol">${escapeHtml(s.symbol)}</td>
+        <td data-label="Sector">${escapeHtml(s.sector)}</td>
+        <td data-label="Cap">${escapeHtml(s.cap)}</td>
+        <td data-label="Ref LTP (₹)">₹${s.ltp.toFixed(2)}</td>
+        <td data-label="Action"><button type="button" class="btn-small load-n500-btn" data-ticker="${escapeHtml(s.ticker)}">Load</button></td>
+      </tr>
+    `).join('') || '<tr><td colspan="6">No matching Nifty 500 stocks found.</td></tr>';
+  }
+
+  function selectNifty500Stock(stock) {
+    if (!stock) return;
+    state.selectedStock = stock;
+    state.assetId = 'STOCK';
+    document.getElementById('liveSymbolInput').value = stock.symbol;
+    const searchEl = document.getElementById('nifty500Search');
+    if (searchEl) searchEl.value = stock.ticker;
+    const statusEl = document.getElementById('liveFeedStatus');
+    refreshAll();
+    if (state.backendHealth) {
+      document.getElementById('fetchLiveBtn').click();
+    } else if (statusEl) {
+      statusEl.textContent = `Selected ${stock.ticker} (${stock.symbol} · ${stock.sector}) anchored at ₹${stock.ltp}. Run Launch_AstroQuant.command locally and click Fetch Live for 2y Yahoo OHLC.`;
+    }
   }
 
   function renderOverviewTab(snap) {
@@ -714,7 +764,25 @@
   function initEvents() {
     document.getElementById('assetSelect').addEventListener('change', (e) => {
       state.assetId = e.target.value;
+      state.selectedStock = null;
       refreshAll();
+    });
+
+    const n500Search = document.getElementById('nifty500Search');
+    if (n500Search) {
+      n500Search.addEventListener('change', (e) => {
+        const val = e.target.value.trim().toUpperCase().replace('.NS', '');
+        const stock = state.nifty500Stocks.find((s) => s.ticker === val);
+        if (stock) selectNifty500Stock(stock);
+      });
+    }
+    document.getElementById('nifty500SectorFilter')?.addEventListener('change', renderNifty500Table);
+    document.getElementById('nifty500TableFilter')?.addEventListener('input', renderNifty500Table);
+    document.getElementById('nifty500Body')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.load-n500-btn');
+      if (!btn) return;
+      const stock = state.nifty500Stocks.find((s) => s.ticker === btn.dataset.ticker);
+      if (stock) selectNifty500Stock(stock);
     });
 
     document.getElementById('refDate').addEventListener('change', (e) => {
@@ -999,11 +1067,37 @@
     }
   }
 
+  async function loadNifty500List() {
+    try {
+      const resp = await fetch('data/nifty500.json');
+      if (!resp.ok) return;
+      const json = await resp.json();
+      if (!json || !Array.isArray(json.stocks)) return;
+      state.nifty500Stocks = json.stocks;
+
+      const datalist = document.getElementById('nifty500Datalist');
+      if (datalist) {
+        datalist.innerHTML = json.stocks.map((s) => `<option value="${escapeHtml(s.ticker)}">${escapeHtml(s.ticker)} — ${escapeHtml(s.sector)} (₹${s.ltp})</option>`).join('');
+      }
+
+      const sectorSel = document.getElementById('nifty500SectorFilter');
+      if (sectorSel) {
+        const sectors = Array.from(new Set(json.stocks.map((s) => s.sector))).sort();
+        sectorSel.innerHTML = `<option value="ALL">All Sectors (${json.stocks.length})</option>` +
+          sectors.map((sec) => `<option value="${escapeHtml(sec)}">${escapeHtml(sec)}</option>`).join('');
+      }
+      renderNifty500Table();
+    } catch {
+      // Ignore under file://
+    }
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initEvents();
     checkBackendHealth();
     refreshAll();
     loadLivePresetsJson();
+    loadNifty500List();
   });
 })();

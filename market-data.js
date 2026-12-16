@@ -36,11 +36,14 @@
     };
   }
 
-  function generatePresetSeries(assetId, endDate = new Date('2026-12-15T12:00:00Z'), days = 420) {
-    const cfg = ASSETS[assetId] || ASSETS.NIFTY;
-    const rng = seededRandom(assetId.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+  function generatePresetSeries(assetOrId, endDate = new Date('2026-12-15T12:00:00Z'), days = 420) {
+    const cfg = typeof assetOrId === 'object' && assetOrId !== null
+      ? assetOrId
+      : (ASSETS[assetOrId] || ASSETS.NIFTY);
+    const seedKey = cfg.id || 'NIFTY';
+    const rng = seededRandom(seedKey.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
     const series = [];
-    let price = cfg.basePrice;
+    let price = cfg.basePrice || 1000;
     const startMs = endDate.getTime() - days * 86400000;
 
     for (let i = 0; i <= days; i++) {

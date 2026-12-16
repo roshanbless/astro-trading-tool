@@ -39,6 +39,12 @@
         </label>
 
         <label class="ctrl">
+          <span>Nifty 500 Stock</span>
+          <input type="text" id="nifty500Search" list="nifty500Datalist" placeholder="Search 502 stocks (TCS, INFY...)" style="max-inline-size:175px" />
+          <datalist id="nifty500Datalist"></datalist>
+        </label>
+
+        <label class="ctrl">
           <span>Reference Date</span>
           <input type="date" id="refDate" value="2026-12-16" />
         </label>
@@ -193,6 +199,40 @@
                   </tr>
                 </thead>
                 <tbody id="ingressBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>Nifty 500 Stock Directory (502 Stocks)</h2>
+              <div class="inline-controls">
+                <label class="ctrl-inline">
+                  <span>Sector Filter</span>
+                  <select id="nifty500SectorFilter">
+                    <option value="ALL">All Sectors (502)</option>
+                  </select>
+                </label>
+                <label class="ctrl-inline">
+                  <span>Filter Ticker</span>
+                  <input type="text" id="nifty500TableFilter" placeholder="e.g. TATA, BANK, PHARMA" style="max-inline-size:170px" />
+                </label>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="n500-cap" class="table-wrapper">
+              <table id="nifty500Table">
+                <caption id="n500-cap">Select any Nifty 500 constituent to load its NSE symbol, anchor price, Gann levels, and live Yahoo Finance feed</caption>
+                <thead>
+                  <tr>
+                    <th>Ticker</th>
+                    <th>Yahoo Symbol</th>
+                    <th>Sector</th>
+                    <th>Cap</th>
+                    <th>Ref LTP (₹)</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="nifty500Body"></tbody>
               </table>
             </div>
           </section>
