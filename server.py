@@ -26,6 +26,16 @@ from pathlib import Path
 from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent
+VENV_PYTHON = ROOT_DIR / ".venv" / "bin" / "python"
+
+# Automatically switch to local .venv if yfinance/deps are installed there
+if (
+    __name__ == "__main__"
+    and VENV_PYTHON.exists()
+    and Path(sys.prefix).resolve() != (ROOT_DIR / ".venv").resolve()
+    and os.environ.get("ASTROQUANT_NO_REEXEC") != "1"
+):
+    os.execv(str(VENV_PYTHON), [str(VENV_PYTHON), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 ASSET_TICKERS = {
     "NIFTY": "^NSEI",

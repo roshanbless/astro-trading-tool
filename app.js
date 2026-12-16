@@ -24,12 +24,13 @@
   const state = {
     assetId: 'NIFTY',
     dataset: null,
-    refDateStr: '2026-12-15',
+    refDateStr: '2026-12-16',
     zodiacMode: 'tropical',
     lastSnapshot: null,
     lastNNResult: null,
     lastGannPlan: null,
-    backendHealth: null
+    backendHealth: null,
+    livePresetsCache: null
   };
 
   function getRefDate() {
@@ -106,7 +107,18 @@
 
   function loadDataset() {
     if (state.assetId !== 'CUSTOM' && state.assetId !== 'LIVE') {
-      state.dataset = M.generatePresetSeries(state.assetId, getRefDate(), 420);
+      const cached = state.livePresetsCache?.datasets?.[state.assetId];
+      if (cached && Array.isArray(cached.rows) && cached.rows.length > 0) {
+        const baseAsset = M.ASSETS[state.assetId] || M.ASSETS.NIFTY;
+        state.dataset = {
+          asset: baseAsset,
+          isSimulated: false,
+          sourceLabel: `Yahoo (${cached.symbol})`,
+          rows: cached.rows.map((r) => ({ ...r, date: new Date(`${r.dateStr}T12:00:00Z`) }))
+        };
+      } else {
+        state.dataset = M.generatePresetSeries(state.assetId, getRefDate(), 420);
+      }
       const symInput = document.getElementById('liveSymbolInput');
       if (symInput && ASSET_YAHOO_MAP[state.assetId]) {
         symInput.value = ASSET_YAHOO_MAP[state.assetId];
@@ -809,7 +821,25 @@
         statusEl.textContent = `Loaded ${rows.length} live bars for ${symbol} (${rows[0].dateStr} to ${rows[rows.length - 1].dateStr}) via ${json.source}.`;
         refreshAll();
       } catch (err) {
-        statusEl.textContent = `Live feed unavailable (${err.message}). Using offline reference dataset or import CSV.`;
+        const matchEntry = Object.entries(state.livePresetsCache?.datasets || {}).find(
+          ([, v]) => v.symbol.toUpperCase() === symbol.toUpperCase()
+        );
+        if (matchEntry) {
+          const [matchedId, cached] = matchEntry;
+          const rows = cached.rows.map((r) => ({ ...r, date: new Date(`${r.dateStr}T12:00:00Z`) }));
+          const baseAsset = M.ASSETS[matchedId] || M.ASSETS.NIFTY;
+          state.dataset = {
+            asset: { ...baseAsset, id: 'LIVE', name: `${cached.symbol} (Yahoo)` },
+            isSimulated: false,
+            sourceLabel: `Yahoo Snapshot (${state.livePresetsCache.updatedAt.slice(0, 10)})`,
+            rows
+          };
+          state.assetId = 'LIVE';
+          statusEl.textContent = `Loaded ${rows.length} Yahoo bars for ${cached.symbol} (${rows[0].dateStr} to ${rows[rows.length - 1].dateStr}) from GitHub Pages snapshot.`;
+          refreshAll();
+        } else {
+          statusEl.textContent = `Live feed unavailable (${err.message}). For custom tickers, run Launch_AstroQuant.command locally or import CSV.`;
+        }
       }
     });
 
@@ -951,10 +981,29 @@
     }
   }
 
+  async function loadLivePresetsJson() {
+    try {
+      const resp = await fetch('data/live-presets.json');
+      if (!resp.ok) return;
+      const json = await resp.json();
+      if (json && json.datasets) {
+        state.livePresetsCache = json;
+        const statusEl = document.getElementById('liveFeedStatus');
+        if (statusEl && state.assetId !== 'LIVE' && state.assetId !== 'CUSTOM') {
+          statusEl.textContent = `Loaded real Yahoo Finance OHLC snapshot (updated ${json.updatedAt.slice(0, 10)}). Click Fetch Live with server.py for any custom ticker.`;
+        }
+        refreshAll();
+      }
+    } catch {
+      // Ignore if opened via file:// where fetch of local JSON is blocked
+    }
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initEvents();
     checkBackendHealth();
     refreshAll();
+    loadLivePresetsJson();
   });
 })();
