@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AstroQuant Studio — Financial Astrology Trading Software</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="ephemeris.js"></script>
+  <script defer src="market-data.js"></script>
+  <script defer src="gann-intraday.js"></script>
+  <script defer src="neural-model.js"></script>
+  <script defer src="pinescript.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-glyph" aria-hidden="true">☉</span>
+        <div>
+          <h1>AstroQuant Studio</h1>
+          <p class="subtitle">Planetary Cycles, Lunar Timing, Bayer Harmonics &amp; Neural Astro-Backtester</p>
+        </div>
+      </div>
+
+      <div class="global-controls" role="region" aria-label="Global market and ephemeris settings">
+        <label class="ctrl">
+          <span>Asset / Index</span>
+          <select id="assetSelect">
+            <option value="NIFTY">Nifty 50 (NSE)</option>
+            <option value="SENSEX">Sensex (BSE)</option>
+            <option value="BANKNIFTY">Bank Nifty (NSE)</option>
+            <option value="RELIANCE">Reliance / Active Stock (NSE)</option>
+            <option value="SP500">S&amp;P 500 (US)</option>
+            <option value="GOLD">Gold (XAU/USD)</option>
+            <option value="CRUDE">Crude Oil (WTI)</option>
+            <option value="BTC">Bitcoin (BTC/USD)</option>
+          </select>
+        </label>
+
+        <label class="ctrl">
+          <span>Reference Date</span>
+          <input type="date" id="refDate" value="2026-12-15" />
+        </label>
+
+        <label class="ctrl">
+          <span>Zodiac</span>
+          <select id="zodiacSelect">
+            <option value="tropical">Tropical (Western)</option>
+            <option value="sidereal">Sidereal (Lahiri Vedic)</option>
+          </select>
+        </label>
+
+        <label class="ctrl file-ctrl">
+          <span>Import Price CSV</span>
+          <input type="file" id="csvUpload" accept=".csv,text/csv" />
+        </label>
+
+        <label class="ctrl">
+          <span>Live Symbol (Yahoo)</span>
+          <input type="text" id="liveSymbolInput" placeholder="e.g. ^NSEI, GC=F" value="^NSEI" style="max-inline-size:135px" />
+        </label>
+
+        <button type="button" id="fetchLiveBtn" class="btn-primary" title="Fetch live daily OHLC from Python backend">
+          Fetch Live
+        </button>
+
+        <button type="button" id="openPineBtn" class="btn-secondary" title="Export TradingView Pine Script v5 indicator">
+          Pine Script
+        </button>
+
+        <button type="button" id="exportExcelBtn" class="btn-secondary" title="Export multi-sheet Excel (.xlsx) report">
+          Excel
+        </button>
+
+        <button type="button" id="printPdfBtn" class="btn-secondary" title="Print or Save as PDF Report">
+          PDF
+        </button>
+
+        <button type="button" id="themeToggle" class="btn-secondary" title="Toggle Light/Dark Theme">
+          Theme
+        </button>
+      </div>
+    </header>
+
+    <div class="status-bar" id="backendStatusBar">
+      <span id="backendStatusPill" class="badge">Engine: Checking backend...</span>
+      <span id="liveFeedStatus" class="hint">Offline reference series loaded. Click <strong>Fetch Live</strong> for real OHLC data via Python backend.</span>
+    </div>
+
+    <section class="kpi-strip" aria-label="Live planetary and market snapshot">
+      <article class="kpi-card">
+        <span class="kpi-label">Astro Volatility Index (AVI)</span>
+        <strong class="kpi-value" id="kpiAvi">--</strong>
+        <span class="kpi-meta" id="kpiAviNote">Calculating...</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Lunar Phase &amp; Illumination</span>
+        <strong class="kpi-value" id="kpiLunar">--</strong>
+        <span class="kpi-meta" id="kpiLunarMeta">--</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Net Aspect Bias</span>
+        <strong class="kpi-value" id="kpiBias">--</strong>
+        <span class="kpi-meta" id="kpiBiasMeta">--</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Retrograde &amp; OOB Count</span>
+        <strong class="kpi-value" id="kpiRetro">--</strong>
+        <span class="kpi-meta" id="kpiRetroMeta">--</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Dataset</span>
+        <strong class="kpi-value" id="kpiDataset">Nifty 50</strong>
+        <span class="kpi-meta" id="kpiDatasetMeta">Offline reference series</span>
+      </article>
+    </section>
+
+    <div class="tabs-container">
+      <div class="tablist" role="tablist" aria-label="Astrology Trading Modules">
+        <button type="button" role="tab" id="tab-overview" aria-selected="true" tabindex="0">1–2. Ephemeris &amp; Ingress</button>
+        <button type="button" role="tab" id="tab-lunar" aria-selected="false" tabindex="-1">3. Lunar Cycles</button>
+        <button type="button" role="tab" id="tab-retro" aria-selected="false" tabindex="-1">4. Retro &amp; Declination</button>
+        <button type="button" role="tab" id="tab-bayer" aria-selected="false" tabindex="-1">5. Bayer &amp; Degrees</button>
+        <button type="button" role="tab" id="tab-neural" aria-selected="false" tabindex="-1">6. Neural Backtest</button>
+        <button type="button" role="tab" id="tab-intraday" aria-selected="false" tabindex="-1">7. Intraday Timing</button>
+        <button type="button" role="tab" id="tab-aspects" aria-selected="false" tabindex="-1">8. Aspects &amp; AVI</button>
+        <button type="button" role="tab" id="tab-guide" aria-selected="false" tabindex="-1">User Guide</button>
+      </div>
+
+      <!-- TAB 1: Ephemeris & Ingress (Modules 1 & 2) -->
+      <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0">
+        <div class="panel-inner grid-two">
+          <section class="card">
+            <div class="card-head">
+              <h2>Live Zodiac Wheel &amp; Aspects</h2>
+              <span class="badge" id="wheelZodiacBadge">Tropical</span>
+            </div>
+            <canvas id="zodiacCanvas" width="460" height="460" class="chart-canvas square-canvas"></canvas>
+            <p class="hint">Red/amber chords = Hard aspects (volatility/turn risk). Green/cyan chords = Soft aspects (trend flow). ℞ = Retrograde.</p>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Planetary Positions &amp; Sector Bias (Module 1)</h2>
+              <button type="button" class="btn-small" id="exportEphemerisBtn">Export CSV</button>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="ephem-cap" class="table-wrapper">
+              <table id="ephemTable">
+                <caption id="ephem-cap">Geocentric planetary longitudes, speeds, and market sector themes</caption>
+                <thead>
+                  <tr>
+                    <th>Planet</th>
+                    <th>Position</th>
+                    <th>Speed (°/d)</th>
+                    <th>Declination</th>
+                    <th>Sector / Market Role</th>
+                  </tr>
+                </thead>
+                <tbody id="ephemBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>Planetary Ingress &amp; Double Ingress Scanner (Module 2)</h2>
+              <div class="inline-controls">
+                <label class="ctrl-inline">
+                  <span>Horizon</span>
+                  <select id="ingressDays">
+                    <option value="30">Next 30 Days</option>
+                    <option value="90" selected>Next 90 Days</option>
+                    <option value="180">Next 180 Days</option>
+                  </select>
+                </label>
+                <label class="ctrl-check">
+                  <input type="checkbox" id="includeMoonIngress" />
+                  <span>Include Moon (2.2d cycle)</span>
+                </label>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="ingress-cap" class="table-wrapper">
+              <table id="ingressTable">
+                <caption id="ingress-cap">Upcoming zodiac sign changes and Double Ingress clusters within 48 hours</caption>
+                <thead>
+                  <tr>
+                    <th>Date (UTC)</th>
+                    <th>Planet</th>
+                    <th>Transition</th>
+                    <th>Type</th>
+                    <th>Sector Rotation Note</th>
+                  </tr>
+                </thead>
+                <tbody id="ingressBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 2: Lunar Cycles & Double Lunar Dates (Module 3) -->
+      <div role="tabpanel" id="panel-lunar" aria-labelledby="tab-lunar" hidden>
+        <div class="panel-inner grid-two">
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>Lunar Cycle Overlay on Price Action (Module 3)</h2>
+              <span class="badge" id="lunarStatsBadge">Computing...</span>
+            </div>
+            <canvas id="lunarChart" width="960" height="320" class="chart-canvas"></canvas>
+            <p class="hint">Vertical gold lines = New Moon; silver dashed lines = Full Moon; magenta markers = Double Lunar Dates (phase + perigee/apogee/declination overlap).</p>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Lunar Phase Backtest Statistics</h2>
+            </div>
+            <div class="stat-grid" id="lunarStatGrid"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Upcoming Lunar &amp; Double Lunar Dates</h2>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="lunar-cap" class="table-wrapper">
+              <table id="lunarTable">
+                <caption id="lunar-cap">Lunar phases, perigee/apogee, extreme declinations, and Double Lunar overlaps</caption>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Lunar Trigger</th>
+                    <th>Double Lunar?</th>
+                    <th>Trading Implication</th>
+                  </tr>
+                </thead>
+                <tbody id="lunarBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 3: Declination & Retrogrades (Module 4) -->
+      <div role="tabpanel" id="panel-retro" aria-labelledby="tab-retro" hidden>
+        <div class="panel-inner grid-two">
+          <section class="card">
+            <div class="card-head">
+              <h2>Current Declination &amp; Out-of-Bounds Status</h2>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="dec-cap" class="table-wrapper">
+              <table id="decTable">
+                <caption id="dec-cap">Planetary declinations vs Earth obliquity (~23.44°)</caption>
+                <thead>
+                  <tr>
+                    <th>Planet</th>
+                    <th>Declination</th>
+                    <th>Daily Δ</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="decBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>180-Day Retrograde Stations &amp; OOB Windows</h2>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="retro-cap" class="table-wrapper">
+              <table id="retroTable">
+                <caption id="retro-cap">Station Retrograde (SR), Station Direct (SD), and Out-of-Bounds entry/exit dates</caption>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Planet</th>
+                    <th>Event</th>
+                    <th>Market Note</th>
+                  </tr>
+                </thead>
+                <tbody id="retroBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 4: George Bayer Rules & Planetary Degrees (Module 5) -->
+      <div role="tabpanel" id="panel-bayer" aria-labelledby="tab-bayer" hidden>
+        <div class="panel-inner grid-two">
+          <section class="card">
+            <div class="card-head">
+              <h2>Bayer Future Turn Date &amp; Degree-Price Calculator</h2>
+            </div>
+            <form id="bayerForm" class="form-grid">
+              <label class="ctrl">
+                <span>Pivot / Swing High-Low Date</span>
+                <input type="date" id="bayerPivotDate" value="2026-10-15" />
+              </label>
+              <label class="ctrl">
+                <span>Key Planet</span>
+                <select id="bayerPlanet">
+                  <option value="Sun">Sun (~1°/day)</option>
+                  <option value="Mercury">Mercury</option>
+                  <option value="Venus">Venus</option>
+                  <option value="Mars" selected>Mars</option>
+                  <option value="Jupiter">Jupiter</option>
+                  <option value="Saturn">Saturn</option>
+                </select>
+              </label>
+              <label class="ctrl">
+                <span>Degree Step</span>
+                <select id="bayerStep">
+                  <option value="45">45° (Semi-square)</option>
+                  <option value="60">60° (Sextile)</option>
+                  <option value="90" selected>90° (Square)</option>
+                  <option value="120">120° (Trine)</option>
+                  <option value="180">180° (Opposition)</option>
+                </select>
+              </label>
+              <label class="ctrl">
+                <span>Pivot Price (for Degree S/R)</span>
+                <input type="number" id="bayerPivotPrice" step="0.01" value="24500" />
+              </label>
+              <button type="submit" class="btn-primary">Calculate Turns &amp; Levels</button>
+            </form>
+
+            <div class="subgrid-two">
+              <div>
+                <h3>Projected Future Turn Dates</h3>
+                <ul id="bayerFutureList" class="clean-list"></ul>
+              </div>
+              <div>
+                <h3>Planetary Degree S/R Levels</h3>
+                <ul id="bayerPriceList" class="clean-list"></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>George Bayer Rules Scanner (Next 90 Days)</h2>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="bayer-cap" class="table-wrapper">
+              <table id="bayerTable">
+                <caption id="bayer-cap">Mercury speed gates (0°59', 1°30'), stations, and Venus-Mars angular harmonics</caption>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Bayer Rule</th>
+                    <th>Metric</th>
+                    <th>Expected Behavior</th>
+                  </tr>
+                </thead>
+                <tbody id="bayerBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 5: Neural Network & Astro-Backtester (Module 6) -->
+      <div role="tabpanel" id="panel-neural" aria-labelledby="tab-neural" hidden>
+        <div class="panel-inner grid-two">
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>Astro-Neural MLP Trainer &amp; Out-of-Sample Backtester (Module 6)</h2>
+              <div class="inline-controls">
+                <label class="ctrl-inline">
+                  <span>Forecast Horizon</span>
+                  <select id="nnHorizon">
+                    <option value="1" selected>1 Trading Day</option>
+                    <option value="3">3 Trading Days</option>
+                    <option value="5">5 Trading Days</option>
+                  </select>
+                </label>
+                <label class="ctrl-inline">
+                  <span>Confidence Gate</span>
+                  <select id="nnThreshold">
+                    <option value="0.50">50% (Always Invested)</option>
+                    <option value="0.52" selected>52% (Filtered)</option>
+                    <option value="0.55">55% (High Conviction)</option>
+                  </select>
+                </label>
+                <button type="button" id="runNeuralBtn" class="btn-primary">Train &amp; Backtest</button>
+              </div>
+            </div>
+
+            <div class="disclaimer">
+              <strong>Research Notice:</strong> Models are trained chronologically (72% train / 28% out-of-sample test) on 12 real ephemeris features. Built-in index series are offline simulated reference series; upload your own OHLC CSV above for live historical testing. Not financial advice.
+            </div>
+
+            <div class="stat-grid" id="nnKpiGrid"></div>
+            <canvas id="nnChart" width="960" height="300" class="chart-canvas"></canvas>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Astro Feature Importance</h2>
+            </div>
+            <div id="nnImportanceList" class="bar-list"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Next 10-Day Neural Astro Forecast</h2>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="nn-cap" class="table-wrapper">
+              <table id="nnForecastTable">
+                <caption id="nn-cap">Out-of-sample forward neural probability signals</caption>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Signal</th>
+                    <th>P(Up)</th>
+                    <th>AVI</th>
+                    <th>Lunar Phase</th>
+                  </tr>
+                </thead>
+                <tbody id="nnForecastBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 6: Intraday Gann Time-Cycle & Astro Reversal Windows (Module 7) -->
+      <div role="tabpanel" id="panel-intraday" aria-labelledby="tab-intraday" hidden>
+        <div class="panel-inner grid-two">
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>Dedicated Intraday Gann Time-Cycle &amp; Confluence Engine</h2>
+              <div class="inline-controls">
+                <label class="ctrl-inline">
+                  <span>Session Date</span>
+                  <input type="date" id="intradayDate" value="2026-12-15" />
+                </label>
+                <label class="ctrl-inline">
+                  <span>Exchange / Session</span>
+                  <select id="exchangeSelect">
+                    <option value="NSE">NSE Nifty / Bank Nifty / Stocks (09:15–15:30 IST)</option>
+                    <option value="BSE">BSE Sensex / Stocks (09:15–15:30 IST)</option>
+                    <option value="MCX">MCX India Commodities (09:00–23:30 IST)</option>
+                    <option value="NYSE">NYSE / S&amp;P 500 (09:30–16:00 EST)</option>
+                    <option value="COMEX">London / COMEX Gold (08:00–17:00 GMT)</option>
+                    <option value="NYMEX">NYMEX Crude Oil (09:00–14:30 EST)</option>
+                    <option value="CRYPTO">Crypto 24h (00:00–23:55 UTC)</option>
+                  </select>
+                </label>
+                <label class="ctrl-inline">
+                  <span>Open / Anchor Price</span>
+                  <input type="number" id="gannOpenPrice" step="0.05" value="24500" style="max-inline-size:115px" />
+                </label>
+                <label class="ctrl-inline">
+                  <span>Capital</span>
+                  <input type="number" id="gannCapital" step="1000" value="500000" style="max-inline-size:115px" />
+                </label>
+                <label class="ctrl-inline">
+                  <span>Risk % / Trade</span>
+                  <input type="number" id="gannRiskPct" step="0.1" min="0.1" max="5" value="1.0" style="max-inline-size:80px" />
+                </label>
+                <button type="button" id="exportIntradayBtn" class="btn-small">Export CSV</button>
+              </div>
+            </div>
+            <p class="hint" id="intradaySummary">--</p>
+            <div class="stat-grid" id="gannClusterStats"></div>
+            <canvas id="gannTimelineCanvas" width="960" height="190" class="chart-canvas"></canvas>
+            <p class="hint">Timeline markers: Amber = Gann Wheel / Min-Cycle turns; Cyan = Astro Ascendant/Hora triggers; Magenta = <strong>CRITICAL Confluence Cluster</strong> (±5m Gann + Astro overlap).</p>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Gann Square-of-9 Intraday Levels</h2>
+              <label class="ctrl-inline">
+                <span>Volatility Scale</span>
+                <select id="gannVolScale">
+                  <option value="0.5">0.5× (Tight / Stocks)</option>
+                  <option value="1.0" selected>1.0× (Standard Index)</option>
+                  <option value="1.5">1.5× (High Vol / Expiry)</option>
+                </select>
+              </label>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="gann-lvl-cap" class="table-wrapper">
+              <table id="gannLevelsTable">
+                <caption id="gann-lvl-cap">Square-of-9 intraday support, resistance, and equilibrium levels</caption>
+                <thead>
+                  <tr>
+                    <th>Degree</th>
+                    <th>Level Price</th>
+                    <th>Δ%</th>
+                    <th>Execution Role</th>
+                  </tr>
+                </thead>
+                <tbody id="gannLevelsBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Disciplined Risk &amp; Price-Action Execution</h2>
+            </div>
+            <div class="stat-grid" id="gannRiskGrid"></div>
+            <div class="disclaimer">
+              <strong>Confirmation Protocol:</strong> Wait for a 5m/15m candle close breaking the turn-window bar high/low or VWAP reclaim within ±10 min of a <strong>High / CRITICAL</strong> window. Never enter without the defined Stop-Loss.
+            </div>
+          </section>
+
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>Session Turning Windows (Gann Cycles + Astro Triggers)</h2>
+              <label class="ctrl-check">
+                <input type="checkbox" id="filterHighGann" />
+                <span>High &amp; Critical Only</span>
+              </label>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="intra-cap" class="table-wrapper">
+              <table id="intradayTable">
+                <caption id="intra-cap">Chronological Gann Wheel fractions, 45m/90m/144m cycles, Chaldean Horas, and Ascendant triggers</caption>
+                <thead>
+                  <tr>
+                    <th>Local Time</th>
+                    <th>Engine</th>
+                    <th>Cycle / Trigger</th>
+                    <th>Degree / Asc</th>
+                    <th>Priority</th>
+                    <th>Price-Action Confirmation Rule</th>
+                  </tr>
+                </thead>
+                <tbody id="intradayBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 7: Planetary Aspects & AVI Matrix (Module 8) -->
+      <div role="tabpanel" id="panel-aspects" aria-labelledby="tab-aspects" hidden>
+        <div class="panel-inner grid-two">
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>60-Day Astro Volatility Index (AVI) &amp; Net Bias Timeline (Module 8)</h2>
+            </div>
+            <canvas id="aviChart" width="960" height="260" class="chart-canvas"></canvas>
+          </section>
+
+          <section class="card span-full">
+            <div class="card-head">
+              <h2>Active Planetary Aspects on Reference Date</h2>
+              <button type="button" class="btn-small" id="exportAspectsBtn">Export Aspects CSV</button>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="asp-cap" class="table-wrapper">
+              <table id="aspectsTable">
+                <caption id="asp-cap">Exactness-ranked hard, soft, and declination parallel aspects</caption>
+                <thead>
+                  <tr>
+                    <th>Pair</th>
+                    <th>Aspect</th>
+                    <th>Nature</th>
+                    <th>Orb</th>
+                    <th>Exactness</th>
+                    <th>Market Implication</th>
+                  </tr>
+                </thead>
+                <tbody id="aspectsBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 8: Built-in User Guide -->
+      <div role="tabpanel" id="panel-guide" aria-labelledby="tab-guide" hidden>
+        <div class="panel-inner">
+          <article class="card guide-doc">
+            <h2>How to Use AstroQuant Studio — Step-by-Step Trading Workflow</h2>
+            <p>AstroQuant Studio turns all 8 modules of your Financial Astrology Mentorship curriculum into an integrated, quantitative workstation. Follow this 5-step daily and weekly workflow:</p>
+
+            <h3>Step 1: Configure Your Market &amp; Zodiac System</h3>
+            <ul>
+              <li>Select your instrument in the top bar (<strong>Nifty 50, Bank Nifty, S&amp;P 500, Gold, Crude Oil, or Bitcoin</strong>) or click <strong>Import Price CSV</strong> to load real historical OHLC data (e.g. from Yahoo Finance or TradingView).</li>
+              <li>Choose <strong>Tropical</strong> (Western financial astrology / George Bayer) or <strong>Sidereal (Lahiri)</strong> (Vedic / Indian Nifty &amp; Bank Nifty timing).</li>
+              <li>Set the <strong>Reference Date</strong> to inspect today or any historical crash/rally date.</li>
+            </ul>
+
+            <h3>Step 2: Macro &amp; Sector Bias (Modules 1 &amp; 2)</h3>
+            <ul>
+              <li>Check the <strong>AVI KPI</strong> at the top: scores above <strong>65</strong> warn of sharp volatility or trend reversals.</li>
+              <li>In <strong>Tab 1–2</strong>, inspect the <strong>Zodiac Wheel</strong> and <strong>Ingress Scanner</strong>. Pay special attention to rows highlighted as <strong>DOUBLE INGRESS</strong> (two planets changing signs within 48 hours)—these frequently mark multi-day swing pivots and sector rotations.</li>
+            </ul>
+
+            <h3>Step 3: Lunar Cycles, Declinations &amp; Retrogrades (Modules 3 &amp; 4)</h3>
+            <ul>
+              <li>In <strong>Tab 3 (Lunar)</strong>, compare historical returns between New Moon → Full Moon vs. Full Moon → New Moon on your asset, and mark upcoming <strong>Double Lunar Dates</strong> (e.g., Full Moon coinciding within 36 hours of Lunar Perigee or Extreme Declination).</li>
+              <li>In <strong>Tab 4 (Declination &amp; Retrogrades)</strong>, watch for <strong>Station Retrograde (SR)</strong> and <strong>Station Direct (SD)</strong> dates (±2 trading days) and <strong>Out-of-Bounds (OOB)</strong> planets (|Declination| &gt; 23.44°), which signal unusually wide price ranges.</li>
+            </ul>
+
+            <h3>Step 4: Bayer Harmonics &amp; Neural Backtesting (Modules 5 &amp; 6)</h3>
+            <ul>
+              <li>In <strong>Tab 5 (Bayer)</strong>, enter your last major Swing High/Low date and price to project exact future planetary degree turning dates (+45°, +90°, +180°) and Square-of-9 degree Support/Resistance levels.</li>
+              <li>In <strong>Tab 6 (Neural Net)</strong>, click <strong>Train &amp; Backtest</strong>. Always check <strong>Out-of-Sample Accuracy</strong> and <strong>Profit Factor</strong> against Buy &amp; Hold before acting on the 10-day forecast table.</li>
+            </ul>
+
+            <h3>Step 5: Intraday Timing &amp; Aspect Confirmation (Modules 7 &amp; 8)</h3>
+            <ul>
+              <li>Before the market opens, open <strong>Tab 7 (Intraday)</strong> and note the <strong>High-Priority</strong> timestamps (Ascendant sign ingresses, Ascendant-Moon triggers, and Mars/Saturn Hora shifts).</li>
+              <li><strong>Execution Rule:</strong> Never trade an astro timestamp blindly—wait for price action confirmation (e.g., a 5-min/15-min breakout, VWAP reclaim, or engulfing candle) right inside the ±10 minute astro window, with a hard stop-loss beyond the swing candle.</li>
+            </ul>
+            <p class="hint">A full printable manual is also saved in your project folder as <code>USER_GUIDE.md</code>.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TradingView Pine Script Modal -->
+  <dialog id="pineDialog" class="pine-dialog" aria-labelledby="pineDialogTitle">
+    <div class="dialog-head">
+      <h2 id="pineDialogTitle">TradingView Pine Script v5 Indicator</h2>
+      <button type="button" id="closePineBtn" class="btn-small">Close</button>
+    </div>
+    <p class="hint">Copy this script into TradingView's <strong>Pine Editor</strong> → <strong>Add to chart</strong> to plot Double Ingresses, Double Lunar Dates, Retrograde Stations, and Bayer Degree S/R levels.</p>
+    <textarea id="pineCodeBox" readonly rows="16" spellcheck="false"></textarea>
+    <div class="dialog-actions">
+      <button type="button" id="copyPineBtn" class="btn-primary">Copy Pine Script</button>
+      <button type="button" id="downloadPineBtn" class="btn-secondary">Download .pine File</button>
+    </div>
+  </dialog>
+</body>
+</html>
