@@ -34,7 +34,7 @@ pip3 install -r requirements.txt
    - **Sidereal (Lahiri Vedic)**: Applies the exact Lahiri Ayanamsa (~24.2°), preferred by many Indian Nifty / Bank Nifty traders.
 4. **Import Price CSV**: Load your own historical daily prices exported from TradingView or Yahoo Finance (`Date,Open,High,Low,Close` or `Date,Close`).
 5. **Live Symbol (Yahoo) + Fetch Live**: Enter any Yahoo ticker (`^NSEI`, `^NSEBANK`, `RELIANCE.NS`, `GC=F`, `CL=F`, `^GSPC`, `BTC-USD`) and click **Fetch Live** to pull real daily OHLC data from the Python backend for Lunar & Neural Net backtesting.
-6. **Pine Script**: Generates a ready-to-paste **TradingView Pine Script v5** indicator plotting Double Ingresses, Double Lunar Dates, Retrograde Stations, and Bayer Degree S/R levels.
+6. **Pine Script**: Generates a ready-to-paste **TradingView Pine Script v6** indicator plotting Double Ingresses, Double Lunar Dates, Retrograde Stations, and Bayer Degree S/R levels.
 7. **Excel**: Exports a multi-sheet `.xlsx` workbook (`Ephemeris`, `Ingresses`, `Lunar_DoubleDates`, `Bayer_Signals`, `Intraday_Windows`, `Aspects`) via the Python backend.
 8. **PDF**: Opens the print-formatted full-report view so you can save a clean PDF summary.
 9. **Theme**: Toggle between Dark terminal mode and Light mode.

@@ -1,7 +1,7 @@
 /**
- * TradingView Pine Script v5 Indicator Generator
+ * TradingView Pine Script v6 Indicator Generator
  * Exports upcoming Ingresses, Double Lunar Dates, Bayer Turn Dates, Retro Stations,
- * and Planetary Degree Support/Resistance Levels into ready-to-paste Pine Script v5 code.
+ * and Planetary Degree Support/Resistance Levels into ready-to-paste Pine Script v6 code.
  */
 (function (global) {
   'use strict';
@@ -57,10 +57,10 @@
       .map((l) => `plot(showGannIntraday ? ${l.price} : na, title="${l.label}", color=color.new(color.aqua, 45), linewidth=1, style=plot.style_circles)`)
       .join('\n');
 
-    return `//@version=5
+    return `//@version=6
 indicator("AstroQuant Studio — ${assetName} (${zodiacMode.toUpperCase()})", overlay=true, max_labels_count=200)
 
-// Generated on ${refDate.toISOString().slice(0, 10)} by AstroQuant Studio
+// Generated on ${refDate.toISOString().slice(0, 10)} by AstroQuant Studio (Pine Script v6)
 showLunar        = input.bool(true, "Show New / Full / Double Lunar Turns")
 showIngresses    = input.bool(true, "Show Planetary & Double Ingresses")
 showStations     = input.bool(true, "Show Retrograde / Direct Stations")
@@ -74,7 +74,7 @@ isMajorLunar    = ${dateConds(majorPhases)}
 isStation       = ${dateConds(stations)}
 isGannTimeTurn  = timeframe.isintraday and (${gannTimeConds})
 
-isNewBarOfDay = ta.change(time("D")) != 0
+isNewBarOfDay = timeframe.change("D")
 
 if showIngresses and isDoubleIngress and isNewBarOfDay
     label.new(bar_index, high, "DBL INGRESS", style=label.style_label_down, color=color.fuchsia, textcolor=color.white, size=size.small)
