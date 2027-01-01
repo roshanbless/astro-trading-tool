@@ -41,14 +41,15 @@
     const gannTimeConds = gannTimes.length
       ? gannTimes.map((w) => {
           const [hh, mm] = w.time.split(':').map(Number);
-          return `(hour == ${hh} and minute >= ${mm} and minute < ${mm + 5})`;
+          const startMin = hh * 60 + mm;
+          return `(hour * 60 + minute >= ${startMin} and hour * 60 + minute < ${startMin + 5})`;
         }).join(' or ')
       : 'false';
 
     const levelLines = (bayerLevels || []).slice(0, 7).map((lv) => {
       const col = lv.kind === 'Exact Resonance' ? 'color.yellow' : lv.kind === 'Resistance' ? 'color.new(color.red, 35)' : 'color.new(color.green, 35)';
       const w = lv.kind === 'Exact Resonance' ? 2 : 1;
-      return `plot(${lv.price}, title="${lv.label} (${lv.kind})", color=${col}, linewidth=${w}, style=plot.style_stepline)`;
+      return `plot(showBayerSR ? ${lv.price} : na, title="${lv.label} (${lv.kind})", color=${col}, linewidth=${w}, style=plot.style_stepline)`;
     }).join('\n');
 
     const gannLines = (gannPlan?.priceLevels || [])
@@ -91,9 +92,9 @@ if showStations and isStation and isNewBarOfDay
     label.new(bar_index, high, "STATION", style=label.style_label_down, color=color.red, textcolor=color.white, size=size.small)
 
 if showGannIntraday and isGannTimeTurn and not isGannTimeTurn[1]
-    label.new(bar_index, high, "GANN TURN", style=label.style_label_down, color=color.amber, textcolor=color.black, size=size.tiny)
+    label.new(bar_index, high, "GANN TURN", style=label.style_label_down, color=color.yellow, textcolor=color.black, size=size.tiny)
 
-bgcolor(isDoubleIngress or isDoubleLunar ? color.new(color.fuchsia, 88) : isStation ? color.new(color.red, 90) : (showGannIntraday and isGannTimeTurn) ? color.new(color.amber, 90) : na)
+bgcolor(isDoubleIngress or isDoubleLunar ? color.new(color.fuchsia, 88) : isStation ? color.new(color.red, 90) : (showGannIntraday and isGannTimeTurn) ? color.new(color.yellow, 90) : na)
 
 // Bayer Planetary Degree Support & Resistance Levels
 ${levelLines || '// No Bayer levels generated'}
